@@ -34,6 +34,7 @@ const certificateGrid = document.querySelector("[data-certificate-grid]");
 const certificateControls = document.querySelector("[data-certificate-controls]");
 const capabilityList = document.querySelector("[data-capability-list]");
 const capabilityControls = document.querySelector("[data-capability-controls]");
+const editablePillGroups = [...document.querySelectorAll(".project-meta, .tag-list")];
 const fitItems = [...document.querySelectorAll(".fit-item[data-fit-id]")];
 const linkedCards = [...document.querySelectorAll("[data-card-link]")];
 const storagePrefix = `michelle-portfolio-clean:${window.location.pathname}:`;
@@ -45,6 +46,7 @@ const profileCropInputs = [...document.querySelectorAll("[data-profile-crop-inpu
 const profileCropKey = `${storagePrefix}profile-crop-outpainted-v1`;
 const defaultProfileCrop = { zoom: 1, x: 0, y: -88 };
 let draggedCapabilitySkill = null;
+let draggedEditablePill = null;
 let editing = false;
 let saveToFileTimer = null;
 let saveToFileInFlight = false;
@@ -202,9 +204,9 @@ function cleanCloneForUpload(clone) {
     item.removeAttribute("data-content-editable-key");
   });
 
-  clone.querySelectorAll(".timeline-list-controls, .edit-button.publish, .capability-action").forEach((item) => item.remove());
-  clone.querySelectorAll(".capability-list > span").forEach((pill) => {
-    const label = pill.querySelector(".capability-label");
+  clone.querySelectorAll(".timeline-list-controls, .edit-button.publish, .capability-action, .pill-list-controls, .pill-action").forEach((item) => item.remove());
+  clone.querySelectorAll(".capability-list > span, .editable-pill").forEach((pill) => {
+    const label = pill.querySelector(".capability-label, .pill-label");
     if (label) pill.textContent = label.textContent.trim();
   });
   clone.querySelectorAll(".nav-links a.is-active").forEach((item) => item.classList.remove("is-active"));
@@ -620,6 +622,143 @@ if (certificateGrid) {
   syncCertificateEditing();
 }
 
+function getEditablePillGroupKey(group, index) {
+  return `${storagePrefix}pill-group:${group.dataset.pillGroupId || index}:v1`;
+}
+
+function getEditablePillItemTag(group) {
+  return group.matches("ul") ? "li" : "span";
+}
+
+function getEditablePillValues(group) {
+  return [...group.querySelectorAll(".pill-label, :scope > li:not(.editable-pill), :scope > span:not(.editable-pill)")]
+    .map((item) => item.textContent.trim())
+    .filter(Boolean);
+}
+
+function renderEditablePillGroup(group, values) {
+  const tag = getEditablePillItemTag(group);
+  group.innerHTML = values.map((value) => `
+    <${tag} class="editable-pill">
+      <span class="pill-label">${escapeHTML(value)}</span>
+      <button class="pill-action pill-delete" type="button" data-pill-delete aria-label="Delete tag">×</button>
+    </${tag}>`).join("");
+  syncEditablePillEditing(group);
+}
+
+function syncEditablePillEditing(group = null) {
+  const groups = group ? [group] : editablePillGroups;
+  groups.forEach((currentGroup) => {
+    currentGroup.querySelectorAll(".editable-pill").forEach((pill) => {
+      pill.draggable = editing;
+    });
+    currentGroup.querySelectorAll(".pill-label").forEach((label) => {
+      label.contentEditable = editing ? "true" : "false";
+      label.spellcheck = editing;
+    });
+    currentGroup.querySelectorAll(".pill-action").forEach((button) => {
+      button.tabIndex = editing ? 0 : -1;
+      button.setAttribute("aria-hidden", editing ? "false" : "true");
+    });
+  });
+}
+
+function saveEditablePillGroup(group, options = {}) {
+  const key = group.dataset.pillStorageKey;
+  if (!key) return;
+  localStorage.setItem(key, JSON.stringify(getEditablePillValues(group)));
+  scheduleUploadFileSave({ silent: options.silent });
+  if (!options.silent) setStatus(canSaveToUpload ? "Saved - updating upload files" : "Saved");
+}
+
+function getSavedEditablePillGroup(group) {
+  try {
+    const saved = JSON.parse(getStorageValueWithLegacy(group.dataset.pillStorageKey));
+    return Array.isArray(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function addEditablePill(group) {
+  const values = getEditablePillValues(group);
+  values.push("New tag");
+  renderEditablePillGroup(group, values);
+  saveEditablePillGroup(group);
+  group.querySelector(".editable-pill:last-child .pill-label")?.focus();
+}
+
+function deleteEditablePill(group, pill) {
+  const values = getEditablePillValues(group);
+  const index = [...group.querySelectorAll(".editable-pill")].indexOf(pill);
+  if (values.length <= 1 || index < 0) return;
+  values.splice(index, 1);
+  renderEditablePillGroup(group, values);
+  saveEditablePillGroup(group);
+}
+
+function getEditablePillDropTarget(event) {
+  const pill = event.target.closest(".editable-pill");
+  if (!pill || pill === draggedEditablePill) return null;
+  return pill;
+}
+
+function reorderEditablePillByDrag(group, target, event) {
+  if (!draggedEditablePill || !target || draggedEditablePill === target) return;
+  const targetBox = target.getBoundingClientRect();
+  const shouldPlaceAfter = event.clientX > targetBox.left + targetBox.width / 2;
+  group.insertBefore(draggedEditablePill, shouldPlaceAfter ? target.nextSibling : target);
+  saveEditablePillGroup(group, { silent: true });
+  setStatus(canSaveToUpload ? "Order saved - updating upload files" : "Order saved");
+}
+
+function setupEditablePillGroups() {
+  editablePillGroups.forEach((group, index) => {
+    group.dataset.pillStorageKey = getEditablePillGroupKey(group, index);
+    const defaultValues = getEditablePillValues(group);
+    renderEditablePillGroup(group, getSavedEditablePillGroup(group) ?? defaultValues);
+
+    const controls = document.createElement("div");
+    controls.className = "pill-list-controls";
+    controls.innerHTML = '<button class="pill-control-button" type="button" data-pill-add>Add tag</button>';
+    group.after(controls);
+
+    group.addEventListener("input", () => saveEditablePillGroup(group));
+    controls.querySelector("[data-pill-add]")?.addEventListener("click", () => addEditablePill(group));
+    group.addEventListener("click", (event) => {
+      if (!editing) return;
+      const deleteButton = event.target.closest("[data-pill-delete]");
+      if (!deleteButton) return;
+      const pill = deleteButton.closest(".editable-pill");
+      if (pill) deleteEditablePill(group, pill);
+    });
+    group.addEventListener("dragstart", (event) => {
+      if (!editing) return;
+      const pill = event.target.closest(".editable-pill");
+      if (!pill) return;
+      draggedEditablePill = pill;
+      pill.classList.add("is-dragging");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", pill.textContent.trim());
+    });
+    group.addEventListener("dragover", (event) => {
+      if (!editing || !draggedEditablePill) return;
+      const target = getEditablePillDropTarget(event);
+      if (!target || target.parentElement !== group) return;
+      event.preventDefault();
+      reorderEditablePillByDrag(group, target, event);
+    });
+    group.addEventListener("dragend", () => {
+      draggedEditablePill?.classList.remove("is-dragging");
+      draggedEditablePill = null;
+    });
+  });
+}
+
+if (editablePillGroups.length) {
+  setupEditablePillGroups();
+}
+
 function getCapabilityListKey() {
   return `${storagePrefix}capability-list:v1`;
 }
@@ -872,6 +1011,7 @@ function setEditing(nextEditing) {
   }
   editing = nextEditing;
   document.body.classList.toggle("is-editing", editing);
+  syncEditablePillEditing();
   editableItems.forEach((item) => {
     item.contentEditable = editing ? "true" : "false";
     item.spellcheck = editing;
@@ -893,7 +1033,7 @@ editToggle?.addEventListener("click", () => {
 
 document.addEventListener("pointerdown", (event) => {
   if (!editing) return;
-  if (event.target.closest("[contenteditable='true'], .edit-toolbar, .timeline-list-controls, .certificate-controls, .capability-controls, .capability-action")) return;
+  if (event.target.closest("[contenteditable='true'], .edit-toolbar, .timeline-list-controls, .certificate-controls, .capability-controls, .capability-pill, .capability-action, .pill-list-controls, .editable-pill, .pill-action")) return;
   saveAllEdits({ silent: true });
   setEditing(false);
 });
