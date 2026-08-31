@@ -908,7 +908,7 @@ body.is-editing .timeline-list-controls {
 }
 
 .tag-list li,
-.capability-list span {
+.capability-list > span {
   padding: 8px 10px;
   background: rgba(15, 118, 110, 0.1);
   border: 1px solid rgba(15, 118, 110, 0.25);
@@ -1112,6 +1112,54 @@ body.is-editing .certificate-controls {
   gap: 10px;
   max-width: 1180px;
   margin: 0 auto;
+}
+
+.capability-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.capability-label {
+  outline: 0;
+}
+
+.capability-action {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--teal);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(15, 118, 110, 0.24);
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.capability-delete {
+  position: absolute;
+  top: -9px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  color: white;
+  background: var(--coral);
+  border-color: rgba(212, 93, 76, 0.45);
+}
+
+body.is-editing .capability-pill {
+  padding-right: 26px;
+}
+
+body.is-editing .capability-action {
+  display: inline-flex;
 }
 
 .capability-controls {

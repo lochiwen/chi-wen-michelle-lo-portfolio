@@ -200,7 +200,11 @@ function cleanCloneForUpload(clone) {
     item.removeAttribute("data-content-editable-key");
   });
 
-  clone.querySelectorAll(".timeline-list-controls, .edit-button.publish").forEach((item) => item.remove());
+  clone.querySelectorAll(".timeline-list-controls, .edit-button.publish, .capability-action").forEach((item) => item.remove());
+  clone.querySelectorAll(".capability-list > span").forEach((pill) => {
+    const label = pill.querySelector(".capability-label");
+    if (label) pill.textContent = label.textContent.trim();
+  });
   clone.querySelectorAll(".nav-links a.is-active").forEach((item) => item.classList.remove("is-active"));
 
   const clonedEditToggle = clone.querySelector("[data-edit-toggle]");
@@ -618,25 +622,41 @@ function getCapabilityListKey() {
   return `${storagePrefix}capability-list:v1`;
 }
 
+function getCapabilitySkills() {
+  if (!capabilityList) return [];
+  return [...capabilityList.querySelectorAll(".capability-label, .capability-list > span:not(.capability-pill)")]
+    .map((skill) => skill.textContent.trim())
+    .filter(Boolean);
+}
+
 function saveCapabilityList(options = {}) {
   if (!capabilityList) return;
-  const skills = [...capabilityList.querySelectorAll("span")].map((skill) => skill.textContent.trim()).filter(Boolean);
-  localStorage.setItem(getCapabilityListKey(), JSON.stringify(skills));
+  localStorage.setItem(getCapabilityListKey(), JSON.stringify(getCapabilitySkills()));
   scheduleUploadFileSave({ silent: options.silent });
   if (!options.silent) setStatus(canSaveToUpload ? "Saved - updating upload files" : "Saved");
 }
 
 function syncCapabilityEditing() {
   if (!capabilityList) return;
-  capabilityList.querySelectorAll("span").forEach((skill) => {
+  capabilityList.querySelectorAll(".capability-label").forEach((skill) => {
     skill.contentEditable = editing ? "true" : "false";
     skill.spellcheck = editing;
+  });
+  capabilityList.querySelectorAll(".capability-action").forEach((button) => {
+    button.tabIndex = editing ? 0 : -1;
+    button.setAttribute("aria-hidden", editing ? "false" : "true");
   });
 }
 
 function renderCapabilityList(skills) {
   if (!capabilityList) return;
-  capabilityList.innerHTML = skills.map((skill) => `<span>${skill}</span>`).join("");
+  capabilityList.innerHTML = skills.map((skill) => `
+    <span class="capability-pill">
+      <button class="capability-action capability-move" type="button" data-capability-move="-1" aria-label="Move skill left">‹</button>
+      <span class="capability-label">${escapeHTML(skill)}</span>
+      <button class="capability-action capability-move" type="button" data-capability-move="1" aria-label="Move skill right">›</button>
+      <button class="capability-action capability-delete" type="button" data-capability-delete aria-label="Delete skill">×</button>
+    </span>`).join("");
   syncCapabilityEditing();
 }
 
@@ -651,26 +671,58 @@ function getSavedCapabilityList() {
 
 function addCapabilitySkill() {
   if (!capabilityList) return;
-  const skills = [...capabilityList.querySelectorAll("span")].map((skill) => skill.textContent.trim()).filter(Boolean);
+  const skills = getCapabilitySkills();
   skills.push("New skill");
   renderCapabilityList(skills);
   saveCapabilityList();
-  capabilityList.querySelector("span:last-child")?.focus();
+  capabilityList.querySelector(".capability-pill:last-child .capability-label")?.focus();
 }
 
 function removeCapabilitySkill() {
   if (!capabilityList) return;
-  const skills = [...capabilityList.querySelectorAll("span")].map((skill) => skill.textContent.trim()).filter(Boolean);
+  const skills = getCapabilitySkills();
   if (skills.length <= 1) return;
   skills.pop();
   renderCapabilityList(skills);
   saveCapabilityList();
 }
 
+function moveCapabilitySkill(index, direction) {
+  const skills = getCapabilitySkills();
+  const nextIndex = index + direction;
+  if (nextIndex < 0 || nextIndex >= skills.length) return;
+  [skills[index], skills[nextIndex]] = [skills[nextIndex], skills[index]];
+  renderCapabilityList(skills);
+  saveCapabilityList();
+  capabilityList.querySelectorAll(".capability-pill")[nextIndex]?.querySelector(".capability-label")?.focus();
+}
+
+function deleteCapabilitySkill(index) {
+  const skills = getCapabilitySkills();
+  if (skills.length <= 1) return;
+  skills.splice(index, 1);
+  renderCapabilityList(skills);
+  saveCapabilityList();
+}
+
 if (capabilityList) {
-  const defaultSkills = [...capabilityList.querySelectorAll("span")].map((skill) => skill.textContent.trim()).filter(Boolean);
+  const defaultSkills = getCapabilitySkills();
   renderCapabilityList(getSavedCapabilityList() ?? defaultSkills);
   capabilityList.addEventListener("input", saveCapabilityList);
+  capabilityList.addEventListener("click", (event) => {
+    if (!editing) return;
+    const pill = event.target.closest(".capability-pill");
+    if (!pill) return;
+    const index = [...capabilityList.querySelectorAll(".capability-pill")].indexOf(pill);
+    const moveButton = event.target.closest("[data-capability-move]");
+    if (moveButton) {
+      moveCapabilitySkill(index, Number(moveButton.dataset.capabilityMove));
+      return;
+    }
+    if (event.target.closest("[data-capability-delete]")) {
+      deleteCapabilitySkill(index);
+    }
+  });
   capabilityControls?.querySelector("[data-capability-add]")?.addEventListener("click", addCapabilitySkill);
   capabilityControls?.querySelector("[data-capability-remove]")?.addEventListener("click", removeCapabilitySkill);
   syncCapabilityEditing();
@@ -802,7 +854,7 @@ editToggle?.addEventListener("click", () => {
 
 document.addEventListener("pointerdown", (event) => {
   if (!editing) return;
-  if (event.target.closest("[contenteditable='true'], .edit-toolbar, .timeline-list-controls, .certificate-controls, .capability-controls")) return;
+  if (event.target.closest("[contenteditable='true'], .edit-toolbar, .timeline-list-controls, .certificate-controls, .capability-controls, .capability-action")) return;
   saveAllEdits({ silent: true });
   setEditing(false);
 });
