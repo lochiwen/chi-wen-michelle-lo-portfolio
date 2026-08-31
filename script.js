@@ -198,7 +198,14 @@ function cleanCloneForUpload(clone) {
     item.removeAttribute("data-content-editable-key");
   });
 
-  clone.querySelectorAll(".timeline-list-controls").forEach((item) => item.remove());
+  clone.querySelectorAll(".timeline-list-controls, .edit-button.publish").forEach((item) => item.remove());
+  clone.querySelectorAll(".nav-links a.is-active").forEach((item) => item.classList.remove("is-active"));
+
+  const clonedEditToggle = clone.querySelector("[data-edit-toggle]");
+  if (clonedEditToggle) clonedEditToggle.textContent = "Edit";
+
+  const clonedEditStatus = clone.querySelector("[data-edit-status]");
+  if (clonedEditStatus) clonedEditStatus.textContent = "Click Edit to update text";
 
   const clonedHeroTitle = clone.querySelector("#hero-title");
   if (clonedHeroTitle?.querySelector(".hero-title-line")) {
