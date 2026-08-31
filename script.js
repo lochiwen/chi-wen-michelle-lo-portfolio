@@ -717,50 +717,58 @@ if (canUseEditor && profileCropPreview && profileCropInputs.length) {
   });
 }
 
-async function readGitHubPublishStatus() {
+async function readGitHubPublishStatus(options = {}) {
   if (!canSaveToUpload || !publishGithubButton) return;
   try {
     const response = await fetch("/__github-status");
     const data = await response.json();
     publishGithubButton.disabled = !data.ready;
     publishGithubButton.title = data.ready ? `Connected to ${data.remote}` : data.message;
-    if (!data.ready) setStatus(data.message);
+    if (!data.ready && !options.quiet) setStatus(data.message, "error");
   } catch {
     publishGithubButton.disabled = true;
     publishGithubButton.title = "Local GitHub publish service is not running.";
+    if (!options.quiet) setStatus("Local publish service is not running", "error");
   }
 }
 
 async function publishToGitHub() {
   if (!canSaveToUpload || !publishGithubButton) return;
   publishGithubButton.disabled = true;
+  publishGithubButton.classList.add("is-publishing");
   publishGithubButton.textContent = "Publishing...";
-  setStatus("Saving files before publishing...");
+  setStatus("Publish clicked - saving latest edits", "working");
 
   try {
     saveAllEdits({ silent: true, delay: 0 });
     await persistPageToUploadFile({ silent: true });
-    setStatus("Publishing to GitHub...");
+    setStatus("Sending updates to GitHub...", "working");
 
     const response = await fetch("/__publish-github", { method: "POST" });
     const data = await response.json();
     if (!response.ok || !data.ok) throw new Error(data.message || "Publish failed");
 
-    setStatus(data.message || "Published to GitHub");
+    const successMessage = data.message === "No new changes to publish"
+      ? "Nothing new to publish - GitHub is already current"
+      : "Published to GitHub - live site updates in 1-2 min";
+    setStatus(successMessage, "success");
   } catch (error) {
-    setStatus(error.message || "Could not publish to GitHub yet");
+    setStatus(`Publish failed: ${error.message || "please try again"}`, "error");
   } finally {
     publishGithubButton.textContent = "Publish to GitHub";
-    readGitHubPublishStatus();
+    publishGithubButton.classList.remove("is-publishing");
+    readGitHubPublishStatus({ quiet: true });
   }
 }
 
 publishGithubButton?.addEventListener("click", publishToGitHub);
 readGitHubPublishStatus();
 
-function setStatus(message) {
+function setStatus(message, state = "") {
   if (!editStatus) return;
   editStatus.textContent = message;
+  editStatus.classList.remove("is-working", "is-success", "is-error");
+  if (state) editStatus.classList.add(`is-${state}`);
 }
 
 function setEditing(nextEditing) {

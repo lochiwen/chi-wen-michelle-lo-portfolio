@@ -273,10 +273,34 @@ body.can-edit .edit-toolbar {
   border: 1px solid rgba(255, 255, 255, 0.36);
 }
 
+.edit-button:disabled {
+  cursor: progress;
+  opacity: 0.72;
+}
+
+.edit-button.publish.is-publishing {
+  color: #17201e;
+  background: #f4c95d;
+}
+
 .edit-status {
+  max-width: 190px;
   color: rgba(255, 255, 255, 0.78);
   font-size: 0.78rem;
   font-weight: 800;
+  line-height: 1.25;
+}
+
+.edit-status.is-working {
+  color: #f6d982;
+}
+
+.edit-status.is-success {
+  color: #9ee6b8;
+}
+
+.edit-status.is-error {
+  color: #ffb1a6;
 }
 
 body.is-editing [data-editable-key] {
