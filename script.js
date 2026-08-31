@@ -113,6 +113,12 @@ function formatHeroTitle() {
   heroTitle.innerHTML = `<span class="hero-title-line">${escapeHTML(match[1])}</span><span class="hero-title-line">${escapeHTML(match[2])}</span>`;
 }
 
+function updateFooterYear() {
+  const footerYearText = document.querySelector(".site-footer span");
+  if (!footerYearText) return;
+  footerYearText.textContent = footerYearText.textContent.replace(/©\s*\d{4}/, `© ${new Date().getFullYear()}`);
+}
+
 function slugify(value) {
   return value
     .toLowerCase()
@@ -313,6 +319,7 @@ editableItems.forEach((item, index) => {
 
   if (item === heroTitle) {
     formatHeroTitle();
+updateFooterYear();
   }
 
   item.addEventListener("input", () => {

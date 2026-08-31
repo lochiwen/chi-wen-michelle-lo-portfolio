@@ -884,7 +884,7 @@ body.is-editing .timeline-list-controls {
   text-transform: uppercase;
 }
 
-.project-meta span {
+.project-meta > span {
   padding: 6px 9px;
   color: var(--coral);
   background: rgba(212, 93, 76, 0.1);
@@ -892,7 +892,7 @@ body.is-editing .timeline-list-controls {
   border-radius: 999px;
 }
 
-.project-card.featured .project-meta span {
+.project-card.featured .project-meta > span {
   color: #f6df9e;
   background: rgba(246, 223, 158, 0.14);
   border-color: rgba(246, 223, 158, 0.36);
