@@ -1119,6 +1119,20 @@ body.is-editing .certificate-controls {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+body.is-editing .capability-pill {
+  cursor: grab;
+}
+
+body.is-editing .capability-pill:active {
+  cursor: grabbing;
+}
+
+.capability-pill.is-dragging {
+  opacity: 0.45;
+  transform: scale(0.98);
 }
 
 .capability-label {

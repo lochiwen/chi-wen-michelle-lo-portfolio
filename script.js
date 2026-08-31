@@ -44,6 +44,7 @@ const profileCropPreview = document.querySelector("[data-profile-crop-preview]")
 const profileCropInputs = [...document.querySelectorAll("[data-profile-crop-input]")];
 const profileCropKey = `${storagePrefix}profile-crop-outpainted-v1`;
 const defaultProfileCrop = { zoom: 1, x: 0, y: -88 };
+let draggedCapabilitySkill = null;
 let editing = false;
 let saveToFileTimer = null;
 let saveToFileInFlight = false;
@@ -193,9 +194,10 @@ function cleanCloneForUpload(clone) {
   const clonedBody = clone.querySelector("body");
   clonedBody?.classList.remove("can-edit", "is-editing");
 
-  clone.querySelectorAll("[contenteditable], [spellcheck], [data-editable-key], [data-content-editable-key]").forEach((item) => {
+  clone.querySelectorAll("[contenteditable], [spellcheck], [draggable], [data-editable-key], [data-content-editable-key]").forEach((item) => {
     item.removeAttribute("contenteditable");
     item.removeAttribute("spellcheck");
+    item.removeAttribute("draggable");
     item.removeAttribute("data-editable-key");
     item.removeAttribute("data-content-editable-key");
   });
@@ -638,6 +640,9 @@ function saveCapabilityList(options = {}) {
 
 function syncCapabilityEditing() {
   if (!capabilityList) return;
+  capabilityList.querySelectorAll(".capability-pill").forEach((pill) => {
+    pill.draggable = editing;
+  });
   capabilityList.querySelectorAll(".capability-label").forEach((skill) => {
     skill.contentEditable = editing ? "true" : "false";
     skill.spellcheck = editing;
@@ -705,6 +710,20 @@ function deleteCapabilitySkill(index) {
   saveCapabilityList();
 }
 
+function getCapabilityDropTarget(event) {
+  const pill = event.target.closest(".capability-pill");
+  if (!pill || pill === draggedCapabilitySkill) return null;
+  return pill;
+}
+
+function reorderCapabilityByDrag(target, event) {
+  if (!draggedCapabilitySkill || !target || draggedCapabilitySkill === target) return;
+  const targetBox = target.getBoundingClientRect();
+  const shouldPlaceAfter = event.clientX > targetBox.left + targetBox.width / 2;
+  capabilityList.insertBefore(draggedCapabilitySkill, shouldPlaceAfter ? target.nextSibling : target);
+  saveCapabilityList();
+}
+
 if (capabilityList) {
   const defaultSkills = getCapabilitySkills();
   renderCapabilityList(getSavedCapabilityList() ?? defaultSkills);
@@ -722,6 +741,26 @@ if (capabilityList) {
     if (event.target.closest("[data-capability-delete]")) {
       deleteCapabilitySkill(index);
     }
+  });
+  capabilityList.addEventListener("dragstart", (event) => {
+    if (!editing) return;
+    const pill = event.target.closest(".capability-pill");
+    if (!pill) return;
+    draggedCapabilitySkill = pill;
+    pill.classList.add("is-dragging");
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", pill.textContent.trim());
+  });
+  capabilityList.addEventListener("dragover", (event) => {
+    if (!editing || !draggedCapabilitySkill) return;
+    const target = getCapabilityDropTarget(event);
+    if (!target) return;
+    event.preventDefault();
+    reorderCapabilityByDrag(target, event);
+  });
+  capabilityList.addEventListener("dragend", () => {
+    draggedCapabilitySkill?.classList.remove("is-dragging");
+    draggedCapabilitySkill = null;
   });
   capabilityControls?.querySelector("[data-capability-add]")?.addEventListener("click", addCapabilitySkill);
   capabilityControls?.querySelector("[data-capability-remove]")?.addEventListener("click", removeCapabilitySkill);
