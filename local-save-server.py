@@ -52,8 +52,8 @@ def sanitize_saved_html(html):
         html,
         count=1,
     )
-    html = re.sub(r'script\.js\?v=\d+', 'script.js?v=47', html)
-    html = re.sub(r'styles\.css\?v=\d+', 'styles.css?v=73', html)
+    html = re.sub(r'script\.js\?v=\d+', 'script.js?v=49', html)
+    html = re.sub(r'styles\.css\?v=\d+', 'styles.css?v=74', html)
     return html
 
 class PortfolioSaveHandler(SimpleHTTPRequestHandler):

@@ -47,6 +47,7 @@ const profileCropKey = `${storagePrefix}profile-crop-outpainted-v1`;
 const defaultProfileCrop = { zoom: 1, x: 0, y: -88 };
 let draggedCapabilitySkill = null;
 let draggedEditablePill = null;
+let draggedCertificateCard = null;
 let editing = false;
 let saveToFileTimer = null;
 let saveToFileInFlight = false;
@@ -88,6 +89,14 @@ function escapeHTML(value) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function getEditablePillText(pill, labelSelector) {
+  const label = pill.querySelector(labelSelector);
+  if (label) return label.textContent.trim();
+  const clone = pill.cloneNode(true);
+  clone.querySelectorAll("button, .pill-action, .capability-action, .editable-pill-add, .capability-add").forEach((item) => item.remove());
+  return clone.textContent.trim();
 }
 
 function restoreHeroTitleText() {
@@ -204,10 +213,15 @@ function cleanCloneForUpload(clone) {
     item.removeAttribute("data-content-editable-key");
   });
 
-  clone.querySelectorAll(".timeline-list-controls, .edit-button.publish, .capability-action, .pill-list-controls, .pill-action").forEach((item) => item.remove());
+  clone.querySelectorAll(".timeline-list-controls, .edit-button.publish, .capability-action, .capability-add, .pill-list-controls, .pill-action, .editable-pill-add, .certificate-action, .certificate-add-card, .certificate-controls, .capability-controls").forEach((item) => item.remove());
   clone.querySelectorAll(".capability-list > span, .editable-pill").forEach((pill) => {
+    if (pill.matches(".capability-add, .editable-pill-add")) return;
     const label = pill.querySelector(".capability-label, .pill-label");
-    if (label) pill.textContent = label.textContent.trim();
+    if (label) {
+      pill.textContent = label.textContent.trim();
+      return;
+    }
+    pill.textContent = getEditablePillText(pill, ".capability-label, .pill-label");
   });
   clone.querySelectorAll(".nav-links a.is-active").forEach((item) => item.classList.remove("is-active"));
 
@@ -527,6 +541,7 @@ function mergeCertificateCards(defaultCards, savedCards) {
 function certificateCardTemplate(card) {
   return `
     <article class="certificate-card" data-certificate-id="${card.id}">
+      <button class="certificate-action certificate-delete" type="button" data-certificate-delete aria-label="Delete certificate">×</button>
       <span class="certificate-year" data-certificate-field="year"></span>
       <h3 data-certificate-field="title"></h3>
       <p class="certificate-issuer" data-certificate-field="issuer"></p>
@@ -566,9 +581,16 @@ function saveCertificateGrid(options = {}) {
 
 function syncCertificateEditing() {
   if (!certificateGrid) return;
+  certificateGrid.querySelectorAll(".certificate-card").forEach((card) => {
+    card.draggable = editing;
+  });
   certificateGrid.querySelectorAll("[data-certificate-field]").forEach((item) => {
     item.contentEditable = editing ? "true" : "false";
     item.spellcheck = editing;
+  });
+  certificateGrid.querySelectorAll(".certificate-action").forEach((button) => {
+    button.tabIndex = editing ? 0 : -1;
+    button.setAttribute("aria-hidden", editing ? "false" : "true");
   });
 }
 
@@ -593,13 +615,40 @@ function addCertificateCard() {
   certificateGrid.querySelector(".certificate-card:last-child h3")?.focus();
 }
 
-function removeCertificateCard() {
-  if (!certificateGrid) return;
+function deleteCertificateCard(card) {
+  if (!certificateGrid || !card) return;
   const cards = [...certificateGrid.querySelectorAll(".certificate-card")].map(readCertificateCard);
-  if (cards.length <= 1) return;
-  cards.pop();
+  const index = [...certificateGrid.querySelectorAll(".certificate-card")].indexOf(card);
+  if (cards.length <= 1 || index < 0) return;
+  cards.splice(index, 1);
   renderCertificateCards(cards);
   saveCertificateGrid();
+}
+
+function getCertificateDropTarget(event) {
+  const card = event.target.closest(".certificate-card");
+  if (!card || card === draggedCertificateCard) return null;
+  return card;
+}
+
+function reorderCertificateByDrag(target, event) {
+  if (!draggedCertificateCard || !target || draggedCertificateCard === target) return;
+  const targetBox = target.getBoundingClientRect();
+  const shouldPlaceAfter = event.clientX > targetBox.left + targetBox.width / 2;
+  certificateGrid.insertBefore(draggedCertificateCard, shouldPlaceAfter ? target.nextSibling : target);
+  saveCertificateGrid({ silent: true });
+  setStatus(canSaveToUpload ? "Order saved - updating upload files" : "Order saved");
+}
+
+function createCertificateAddButton() {
+  if (!certificateGrid || certificateGrid.parentElement.querySelector(".certificate-add-card")) return;
+  const button = document.createElement("button");
+  button.className = "certificate-add-card";
+  button.type = "button";
+  button.setAttribute("aria-label", "Add certificate");
+  button.textContent = "+";
+  button.addEventListener("click", addCertificateCard);
+  certificateGrid.after(button);
 }
 
 if (certificateGrid) {
@@ -617,8 +666,34 @@ if (certificateGrid) {
     link.setAttribute("href", nextHref.trim() || "#");
     saveCertificateGrid();
   });
-  certificateControls?.querySelector("[data-certificate-add]")?.addEventListener("click", addCertificateCard);
-  certificateControls?.querySelector("[data-certificate-remove]")?.addEventListener("click", removeCertificateCard);
+  certificateControls?.remove();
+  createCertificateAddButton();
+  certificateGrid.addEventListener("click", (event) => {
+    if (!editing) return;
+    const deleteButton = event.target.closest("[data-certificate-delete]");
+    if (!deleteButton) return;
+    deleteCertificateCard(deleteButton.closest(".certificate-card"));
+  });
+  certificateGrid.addEventListener("dragstart", (event) => {
+    if (!editing) return;
+    const card = event.target.closest(".certificate-card");
+    if (!card) return;
+    draggedCertificateCard = card;
+    card.classList.add("is-dragging");
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", card.textContent.trim());
+  });
+  certificateGrid.addEventListener("dragover", (event) => {
+    if (!editing || !draggedCertificateCard) return;
+    const target = getCertificateDropTarget(event);
+    if (!target) return;
+    event.preventDefault();
+    reorderCertificateByDrag(target, event);
+  });
+  certificateGrid.addEventListener("dragend", () => {
+    draggedCertificateCard?.classList.remove("is-dragging");
+    draggedCertificateCard = null;
+  });
   syncCertificateEditing();
 }
 
@@ -631,18 +706,21 @@ function getEditablePillItemTag(group) {
 }
 
 function getEditablePillValues(group) {
-  return [...group.querySelectorAll(".pill-label, :scope > li:not(.editable-pill), :scope > span:not(.editable-pill)")]
-    .map((item) => item.textContent.trim())
+  return [...group.querySelectorAll(":scope > li, :scope > span")]
+    .filter((pill) => !pill.matches(".editable-pill-add"))
+    .map((pill) => getEditablePillText(pill, ".pill-label"))
     .filter(Boolean);
 }
 
 function renderEditablePillGroup(group, values) {
   const tag = getEditablePillItemTag(group);
-  group.innerHTML = values.map((value) => `
+  const addTag = tag === "li" ? "li" : "span";
+  group.innerHTML = `${values.map((value) => `
     <${tag} class="editable-pill">
       <span class="pill-label">${escapeHTML(value)}</span>
       <button class="pill-action pill-delete" type="button" data-pill-delete aria-label="Delete tag">×</button>
-    </${tag}>`).join("");
+    </${tag}>`).join("")}
+    <${addTag} class="editable-pill-add"><button class="pill-add-button" type="button" data-pill-add aria-label="Add tag">+</button></${addTag}>`;
   syncEditablePillEditing(group);
 }
 
@@ -674,7 +752,7 @@ function saveEditablePillGroup(group, options = {}) {
 function getSavedEditablePillGroup(group) {
   try {
     const saved = JSON.parse(getStorageValueWithLegacy(group.dataset.pillStorageKey));
-    return Array.isArray(saved) ? saved : null;
+    return Array.isArray(saved) && saved.length ? saved : null;
   } catch {
     return null;
   }
@@ -718,15 +796,13 @@ function setupEditablePillGroups() {
     const defaultValues = getEditablePillValues(group);
     renderEditablePillGroup(group, getSavedEditablePillGroup(group) ?? defaultValues);
 
-    const controls = document.createElement("div");
-    controls.className = "pill-list-controls";
-    controls.innerHTML = '<button class="pill-control-button" type="button" data-pill-add>Add tag</button>';
-    group.after(controls);
-
     group.addEventListener("input", () => saveEditablePillGroup(group));
-    controls.querySelector("[data-pill-add]")?.addEventListener("click", () => addEditablePill(group));
     group.addEventListener("click", (event) => {
       if (!editing) return;
+      if (event.target.closest("[data-pill-add]")) {
+        addEditablePill(group);
+        return;
+      }
       const deleteButton = event.target.closest("[data-pill-delete]");
       if (!deleteButton) return;
       const pill = deleteButton.closest(".editable-pill");
@@ -765,8 +841,9 @@ function getCapabilityListKey() {
 
 function getCapabilitySkills() {
   if (!capabilityList) return [];
-  return [...capabilityList.querySelectorAll(".capability-label, .capability-list > span:not(.capability-pill)")]
-    .map((skill) => skill.textContent.trim())
+  return [...capabilityList.querySelectorAll(":scope > span")]
+    .filter((pill) => !pill.matches(".capability-add"))
+    .map((pill) => getEditablePillText(pill, ".capability-label"))
     .filter(Boolean);
 }
 
@@ -794,20 +871,19 @@ function syncCapabilityEditing() {
 
 function renderCapabilityList(skills) {
   if (!capabilityList) return;
-  capabilityList.innerHTML = skills.map((skill) => `
+  capabilityList.innerHTML = `${skills.map((skill) => `
     <span class="capability-pill">
-      <button class="capability-action capability-move" type="button" data-capability-move="-1" aria-label="Move skill left">‹</button>
       <span class="capability-label">${escapeHTML(skill)}</span>
-      <button class="capability-action capability-move" type="button" data-capability-move="1" aria-label="Move skill right">›</button>
       <button class="capability-action capability-delete" type="button" data-capability-delete aria-label="Delete skill">×</button>
-    </span>`).join("");
+    </span>`).join("")}
+    <span class="capability-add"><button class="capability-add-button" type="button" data-capability-add aria-label="Add skill">+</button></span>`;
   syncCapabilityEditing();
 }
 
 function getSavedCapabilityList() {
   try {
     const saved = JSON.parse(getStorageValueWithLegacy(getCapabilityListKey()));
-    return Array.isArray(saved) ? saved : null;
+    return Array.isArray(saved) && saved.length ? saved : null;
   } catch {
     return null;
   }
@@ -869,14 +945,13 @@ if (capabilityList) {
   capabilityList.addEventListener("input", saveCapabilityList);
   capabilityList.addEventListener("click", (event) => {
     if (!editing) return;
+    if (event.target.closest("[data-capability-add]")) {
+      addCapabilitySkill();
+      return;
+    }
     const pill = event.target.closest(".capability-pill");
     if (!pill) return;
     const index = [...capabilityList.querySelectorAll(".capability-pill")].indexOf(pill);
-    const moveButton = event.target.closest("[data-capability-move]");
-    if (moveButton) {
-      moveCapabilitySkill(index, Number(moveButton.dataset.capabilityMove));
-      return;
-    }
     if (event.target.closest("[data-capability-delete]")) {
       deleteCapabilitySkill(index);
     }
@@ -901,8 +976,7 @@ if (capabilityList) {
     draggedCapabilitySkill?.classList.remove("is-dragging");
     draggedCapabilitySkill = null;
   });
-  capabilityControls?.querySelector("[data-capability-add]")?.addEventListener("click", addCapabilitySkill);
-  capabilityControls?.querySelector("[data-capability-remove]")?.addEventListener("click", removeCapabilitySkill);
+  capabilityControls?.remove();
   syncCapabilityEditing();
 }
 
@@ -1012,6 +1086,7 @@ function setEditing(nextEditing) {
   editing = nextEditing;
   document.body.classList.toggle("is-editing", editing);
   syncEditablePillEditing();
+  syncCertificateEditing();
   editableItems.forEach((item) => {
     item.contentEditable = editing ? "true" : "false";
     item.spellcheck = editing;
@@ -1033,7 +1108,7 @@ editToggle?.addEventListener("click", () => {
 
 document.addEventListener("pointerdown", (event) => {
   if (!editing) return;
-  if (event.target.closest("[contenteditable='true'], .edit-toolbar, .timeline-list-controls, .certificate-controls, .capability-controls, .capability-pill, .capability-action, .pill-list-controls, .editable-pill, .pill-action")) return;
+  if (event.target.closest("[contenteditable='true'], .edit-toolbar, .timeline-list-controls, .certificate-card, .certificate-action, .certificate-add-card, .capability-pill, .capability-action, .capability-add, .editable-pill, .editable-pill-add, .pill-action")) return;
   saveAllEdits({ silent: true });
   setEditing(false);
 });
