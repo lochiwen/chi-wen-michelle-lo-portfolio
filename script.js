@@ -54,6 +54,8 @@ if (!canUseEditor) {
   document.querySelector(".edit-toolbar")?.remove();
 }
 
+document.querySelectorAll(".edit-button.publish").forEach((button) => button.remove());
+
 if (canSaveToUpload && editReset) {
   publishGithubButton = document.createElement("button");
   publishGithubButton.className = "edit-button publish";

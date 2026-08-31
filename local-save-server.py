@@ -2,6 +2,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
 import mimetypes
+import re
 import subprocess
 from datetime import datetime
 
@@ -34,6 +35,26 @@ def github_status():
 
     return {"ready": True, "message": "Ready to publish", "remote": remote}
 
+
+
+def sanitize_saved_html(html):
+    html = re.sub(r' class="is-active"', ' class=""', html)
+    html = re.sub(r'<button class="edit-button publish"[^>]*>Publish to GitHub</button>', '', html)
+    html = re.sub(
+        r'<button class="edit-button" type="button" data-edit-toggle="">.*?</button>',
+        '<button class="edit-button" type="button" data-edit-toggle="">Edit</button>',
+        html,
+        count=1,
+    )
+    html = re.sub(
+        r'<span class="edit-status" data-edit-status="">.*?</span>',
+        '<span class="edit-status" data-edit-status="">Click Edit to update text</span>',
+        html,
+        count=1,
+    )
+    html = re.sub(r'script\.js\?v=\d+', 'script.js?v=43', html)
+    html = re.sub(r'styles\.css\?v=\d+', 'styles.css?v=69', html)
+    return html
 
 class PortfolioSaveHandler(SimpleHTTPRequestHandler):
     def translate_path(self, path):
@@ -85,7 +106,7 @@ class PortfolioSaveHandler(SimpleHTTPRequestHandler):
             self.send_error(400, "Refusing to save invalid HTML")
             return
 
-        target.write_text(html, encoding="utf-8")
+        target.write_text(sanitize_saved_html(html), encoding="utf-8")
         self.write_json({"saved": True, "file": target.name})
 
     def publish_to_github(self):
