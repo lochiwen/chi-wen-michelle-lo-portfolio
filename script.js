@@ -37,10 +37,8 @@ const capabilityControls = document.querySelector("[data-capability-controls]");
 const editablePillGroups = [...document.querySelectorAll(".project-meta, .tag-list")];
 const fitItems = [...document.querySelectorAll(".fit-item[data-fit-id]")];
 const linkedCards = [...document.querySelectorAll("[data-card-link]")];
-const storagePrefix = `michelle-portfolio-clean:${window.location.pathname}:`;
-const legacyStoragePrefixes = [
-  `michelle-portfolio:${window.location.pathname}:`,
-];
+const storagePrefix = `michelle-portfolio-clean-v6:${window.location.pathname}:`;
+const legacyStoragePrefixes = [];
 const profileCropPreview = document.querySelector("[data-profile-crop-preview]");
 const profileCropInputs = [...document.querySelectorAll("[data-profile-crop-input]")];
 const profileCropKey = `${storagePrefix}profile-crop-outpainted-v1`;
