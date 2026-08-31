@@ -10,6 +10,7 @@ if (canUseEditor) {
 const editToggle = document.querySelector("[data-edit-toggle]");
 const editReset = document.querySelector("[data-edit-reset]");
 const editStatus = document.querySelector("[data-edit-status]");
+let publishGithubButton = null;
 const heroTitle = document.querySelector("#hero-title");
 const editableSelectors = [
   ".brand strong",
@@ -51,6 +52,14 @@ const canSaveToUpload = canUseEditor && window.location.protocol.startsWith("htt
 
 if (!canUseEditor) {
   document.querySelector(".edit-toolbar")?.remove();
+}
+
+if (canSaveToUpload && editReset) {
+  publishGithubButton = document.createElement("button");
+  publishGithubButton.className = "edit-button publish";
+  publishGithubButton.type = "button";
+  publishGithubButton.textContent = "Publish to GitHub";
+  editReset.after(publishGithubButton);
 }
 
 const observer = new IntersectionObserver(
@@ -698,6 +707,47 @@ if (canUseEditor && profileCropPreview && profileCropInputs.length) {
     });
   });
 }
+
+async function readGitHubPublishStatus() {
+  if (!canSaveToUpload || !publishGithubButton) return;
+  try {
+    const response = await fetch("/__github-status");
+    const data = await response.json();
+    publishGithubButton.disabled = !data.ready;
+    publishGithubButton.title = data.ready ? `Connected to ${data.remote}` : data.message;
+    if (!data.ready) setStatus(data.message);
+  } catch {
+    publishGithubButton.disabled = true;
+    publishGithubButton.title = "Local GitHub publish service is not running.";
+  }
+}
+
+async function publishToGitHub() {
+  if (!canSaveToUpload || !publishGithubButton) return;
+  publishGithubButton.disabled = true;
+  publishGithubButton.textContent = "Publishing...";
+  setStatus("Saving files before publishing...");
+
+  try {
+    saveAllEdits({ silent: true, delay: 0 });
+    await persistPageToUploadFile({ silent: true });
+    setStatus("Publishing to GitHub...");
+
+    const response = await fetch("/__publish-github", { method: "POST" });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.message || "Publish failed");
+
+    setStatus(data.message || "Published to GitHub");
+  } catch (error) {
+    setStatus(error.message || "Could not publish to GitHub yet");
+  } finally {
+    publishGithubButton.textContent = "Publish to GitHub";
+    readGitHubPublishStatus();
+  }
+}
+
+publishGithubButton?.addEventListener("click", publishToGitHub);
+readGitHubPublishStatus();
 
 function setStatus(message) {
   if (!editStatus) return;
