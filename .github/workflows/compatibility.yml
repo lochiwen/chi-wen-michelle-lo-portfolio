@@ -1,7 +1,7 @@
 name: Sync legacy compatibility
 on:
   workflow_run:
-    workflows: [pages build and deployment]
+    workflows: [pages-build-deployment, pages build and deployment]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -41,6 +41,9 @@ jobs:
         if: steps.prepare.outputs.deploy_needed == 'true'
         with:
           path: ${{ runner.temp }}/legacy-site
+      - name: Reject a stale checkout before deployment
+        working-directory: legacy
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)"
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         if: steps.prepare.outputs.deploy_needed == 'true'
       - name: Verify public legacy PDFs and redirect pages
