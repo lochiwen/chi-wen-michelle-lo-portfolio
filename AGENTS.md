@@ -11,3 +11,5 @@
 - Canonical AGENTS.md and PROJECT_OPERATIONS.md contain the current full maintenance rules. Private evidence and reports must not be published.
 
 - The owner-selected dispatch Secret is `SYNC_NEW_RESUME_TO_OLD_PORTFOLIO_TOKEN` in the canonical repository, scoped to this repository's Actions write permission. This repository uses its own built-in token for PDF commits and Pages deployment. Never expose credential values or re-enable periodic checks without approval.
+
+- The PDF deployment workflow waits for its uploaded artifact and names it by run ID plus attempt, so retries cannot select duplicate artifacts. Preserve this recovery guard. The automatic branch-based Pages job is separate; if it fails, retain the current public files, record the failure, and verify a successful fresh deployment before marking the release complete.
