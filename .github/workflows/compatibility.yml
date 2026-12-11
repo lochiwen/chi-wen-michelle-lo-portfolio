@@ -1,55 +1,11 @@
-name: Sync legacy compatibility
+name: Compatibility automation paused
 on:
-  workflow_run:
-    workflows: [pages-build-deployment, pages build and deployment]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '17,47 * * * *'
 permissions:
-  contents: write
-  pages: write
-  id-token: write
-concurrency:
-  group: legacy-compatibility-publication
-  cancel-in-progress: false
+  contents: read
 jobs:
-  sync:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+  paused:
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: https://lochiwen.github.io/chi-wen-michelle-lo-portfolio/
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: main
-          path: legacy
-      - name: Read the shared maintenance script from the only content source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: lochiwen/lochiwen.github.io
-          ref: master
-          path: canonical-tools
-          persist-credentials: false
-      - name: Validate public canonical PDF and prepare compatibility files
-        id: prepare
-        run: python3 canonical-tools/scripts/compatibility.py prepare --mode legacy --root legacy --output "$RUNNER_TEMP/legacy-site" --commit
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
-        if: steps.prepare.outputs.deploy_needed == 'true'
-        with:
-          path: ${{ runner.temp }}/legacy-site
-      - name: Reject a stale checkout before deployment
-        working-directory: legacy
-        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)"
-      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
-        if: steps.prepare.outputs.deploy_needed == 'true'
-      - name: Verify public legacy PDFs and redirect pages
-        run: python3 canonical-tools/scripts/compatibility.py verify --mode legacy --root legacy --attempts 12
-      - name: Report failed sync
-        if: failure()
-        run: |
-          echo '::error::Legacy compatibility sync failed. The previous valid deployment is retained if preparation failed.'
-          echo 'Legacy resume sync or public verification failed. Review this run and compare all four public resume hashes before sharing new documents.' >> "$GITHUB_STEP_SUMMARY"
+      - run: echo "Automatic synchronization is paused at the owner's request. Do not resume without approval."
