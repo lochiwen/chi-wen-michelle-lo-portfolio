@@ -5,6 +5,12 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      source_sha256:
+        description: SHA-256 of the approved PDF already published by the canonical site
+        type: string
+        required: false
+        default: ''
   schedule:
     - cron: '17,47 * * * *'
 permissions:
@@ -36,7 +42,9 @@ jobs:
           persist-credentials: false
       - name: Prepare PDF aliases without changing website content
         id: prepare
-        run: python3 canonical-tools/scripts/resume_sync.py prepare --mode legacy --root legacy-site --output "$RUNNER_TEMP/portfolio-site" --commit
+        env:
+          EXPECTED_RESUME_SHA256: ${{ inputs.source_sha256 || '' }}
+        run: python3 canonical-tools/scripts/resume_sync.py prepare --mode legacy --root legacy-site --output "$RUNNER_TEMP/portfolio-site" --commit --expected-sha "$EXPECTED_RESUME_SHA256"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         if: steps.prepare.outputs.deploy_needed == 'true'
         with:
