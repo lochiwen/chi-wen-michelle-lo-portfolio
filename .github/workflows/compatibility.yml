@@ -8,6 +8,7 @@ on:
         required: false
         default: ''
 permissions:
+  actions: read
   contents: write
   pages: write
   id-token: write
@@ -41,13 +42,36 @@ jobs:
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         if: steps.prepare.outputs.deploy_needed == 'true'
         with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/portfolio-site
+      - name: Wait for uploaded Pages artifact to become readable
+        if: steps.prepare.outputs.deploy_needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, time, urllib.request
+          url = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/' + os.environ['GITHUB_RUN_ID'] + '/artifacts?per_page=100'
+          request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'})
+          for attempt in range(12):
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  artifacts = json.load(response)['artifacts']
+              if any(a['name'] == os.environ['PAGES_ARTIFACT'] and not a['expired'] for a in artifacts):
+                  print('Current-attempt Pages artifact is ready')
+                  break
+              time.sleep(5)
+          else:
+              raise SystemExit('Pages artifact not visible after upload; retry the failed run')
+          PYTHON
       - name: Reject stale checkout before deployment
         if: steps.prepare.outputs.deploy_needed == 'true'
         working-directory: legacy-site
         run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)"
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         if: steps.prepare.outputs.deploy_needed == 'true'
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify actual public PDF downloads
         run: python3 canonical-tools/scripts/resume_sync.py verify --mode legacy --root legacy-site --attempts 12
       - name: Report synchronization or verification failure
