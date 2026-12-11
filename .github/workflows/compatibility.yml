@@ -1,9 +1,5 @@
 name: Sync legacy resume PDFs
 on:
-  workflow_run:
-    workflows: [pages-build-deployment, pages build and deployment]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       source_sha256:
@@ -11,8 +7,6 @@ on:
         type: string
         required: false
         default: ''
-  schedule:
-    - cron: '17,47 * * * *'
 permissions:
   contents: write
   pages: write
@@ -22,7 +16,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
