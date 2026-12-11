@@ -1,10 +1,11 @@
-# Legacy portfolio compatibility only
+# Legacy URL compatibility only
 
-- The only official content repository is `lochiwen/lochiwen.github.io` at `https://lochiwen.github.io/`. This repository is not a second portfolio.
-- Keep this repository and its main/root GitHub Pages site enabled. Preserve all published routes and assets.
-- Homepage and case-study files are redirect stubs, each pointing to its matching canonical route and retaining query/fragment. Do not replace them with copies of canonical content or redirect all cases to the homepage.
-- `.github/workflows/compatibility.yml` reads the shared script from the canonical repository. It validates and mirrors the publicly published resume aliases and generates redirect stubs. The current PDF source is canonical `assets/chi-wen-michelle-lo-resume-2026.pdf`; never edit PDFs here.
-- The workflow runs after the normal Pages build, manually, and at minutes 17/47 hourly. Its monthly verified state commit keeps the schedule active. GitHub may delay schedules; verify all four public PDFs before claiming a resume release complete.
-- Use only the repository-scoped ephemeral GITHUB_TOKEN. No private keys or cross-repository write token belongs here. Preserve unrelated local changes; use an isolated checkout.
-- After any maintenance release, verify actual public redirects, query/fragment, all resume hashes and preserved assets. Neither local tests, upload nor deployment success substitutes for public verification. Failures must be reported through failed Actions checks and step summaries and addressed.
-- Ordinary automatic mirror/state updates are authorized maintenance; substantive content or deployment redesign requires the owner's approval. Full instructions live in the canonical `AGENTS.md` and `PROJECT_OPERATIONS.md`.
+- `lochiwen/lochiwen.github.io` is the only official portfolio content source. This repository only preserves old URLs, redirect stubs and existing public resources.
+- Keep main/root GitHub Pages enabled. Never delete published paths or replace per-case redirects with a blanket homepage redirect.
+- Homepage and each case study redirect to their corresponding canonical page, preserving query/fragment. The known historical `index.html##work` typo is normalized to `#work`.
+- Do not copy or separately maintain canonical site content here. Old document/image URLs retain their original purpose.
+- The two resume PDFs are byte-identical compatibility assets from the same owner-approved original used by the canonical site. Replace all four public aliases in one authorized resume release and verify actual public hashes.
+- Automatic cross-repository sync is paused at the owner's request. `.github/workflows/compatibility.yml` is manual-only with an always-skipped job and read-only permissions. Do not re-enable or add schedules without renewed approval. Preserve its history and existing files.
+- After each relevant release, inspect affected historical links, public redirect destinations and new/old PDF downloads. Local tests, upload or Pages build success alone are not public verification.
+- Preserve unrelated local edits; use an isolated checkout or exact remote commits. Do not modify third-party account settings or permissions without specific consent.
+- Canonical AGENTS.md and PROJECT_OPERATIONS.md contain the current full maintenance rules. Private evidence and reports must not be published.
